@@ -2,13 +2,15 @@
 """기록 CSV 를 읽어 분류별로 묶어 보는 프로그램.
 
 실행
-    python3 main.py
+    python3 main.py            전체 분석 + 결과.csv 저장
+    python3 main.py 치킨       치킨 분류만 요약해서 보여 준다
 
 주의
     이 코드는 어딘가 고장나 있습니다. 어디가 왜 고장났는지 찾는 것이
     13주차의 첫 번째 일입니다. 고치기 전에 「명세」부터 복원하세요.
 """
 import csv
+import sys
 
 import config
 
@@ -100,6 +102,26 @@ def 분석하고_출력하기(남김, 설정):
         print("전체 평균: 분석할 행이 없습니다")
 
 
+
+def 분류_요약(남김, 찾을_분류):
+    """찾는 분류의 행만 골라 (건수, 합계, 평균) 을 돌려준다. 없으면 None."""
+    값들 = [값 for 날짜, 분류, 값 in 남김 if 분류 == 찾을_분류]
+    if not 값들:
+        return None
+    return len(값들), sum(값들), sum(값들) / len(값들)
+
+
+def 결과_내보내기(묶음, 경로="결과.csv"):
+    """분류별 합계·건수·최댓값을 CSV 파일로 저장한다."""
+    with open(경로, "w", encoding="utf-8", newline="") as f:
+        쓰기 = csv.writer(f)
+        쓰기.writerow(["분류", "합계", "건수", "최댓값"])
+        for 분류 in sorted(묶음, key=lambda k: -묶음[k][0]):
+            합계, 건수, 최댓값 = 묶음[분류]
+            쓰기.writerow([분류, 합계, 건수, 최댓값])
+    return 경로
+
+
 def main():
     설정 = config.설정()
     print("=== %s 분석 ===" % 설정["이름"])
@@ -114,6 +136,24 @@ def main():
         " · ".join("%s %d" % (k, v) for k, v in 버림.items())))
 
     분석하고_출력하기(남김, 설정)
+
+    # feat ④ 결과 내보내기: 집계 결과를 CSV 로 저장한다
+    저장한_파일 = 결과_내보내기(묶기(남김))
+    print()
+    print("결과를 %s 에 저장했습니다" % 저장한_파일)
+
+    # feat ③ 찾기: 실행할 때 분류 이름을 주면 그 분류만 요약한다
+    if len(sys.argv) > 1:
+        찾을_분류 = sys.argv[1]
+        요약 = 분류_요약(남김, 찾을_분류)
+        print()
+        if 요약 is None:
+            print("[%s] 해당 분류의 행이 없습니다" % 찾을_분류)
+        else:
+            건수, 합계, 평균 = 요약
+            print("[%s 요약] %d건 · 합계 %s %s · 평균 %.1f %s" % (
+                찾을_분류, 건수, format(합계, ","), 설정["단위"],
+                평균, 설정["단위"]))
 
 
 if __name__ == "__main__":
